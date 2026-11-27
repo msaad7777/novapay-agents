@@ -189,7 +189,91 @@ def _logs(metrics: dict) -> list[dict]:
                      "msg": "payments-worker killed by OOM killer (rss 7.6 GiB); systemd restarting"})
     logs.append({"ts": at(26), "source": "db-01", "level": "INFO",  # decoy D1 context
                  "msg": "nightly settlement batch started (expected high CPU 01:00-03:00 UTC)"})
+    logs += _oncall_logs(start)
     return sorted(logs, key=lambda x: x["ts"])
+
+
+# --- on-call slice 2: more incidents and decoys -------------------------------------
+# Layered on the existing resources after the base data is built, with their own
+# random stream, so every value the slice-1 estate already had stays the same except
+# the hours listed here. Hour numbers count from the metric window start (2026-10-17
+# 00:00 UTC, a Saturday). Some causes are stated less plainly than I1-I3: the logs show
+# symptoms, and the cause has to be joined up from a deploy line or a number.
+
+def _oncall_overlays(metrics: dict, rng: random.Random) -> None:
+    def put(rid: str, hours, metric: str, fn) -> None:
+        for h in hours:
+            metrics[rid][h][metric] = fn()
+
+    u = lambda a, b, nd=1: (lambda: round(rng.uniform(a, b), nd))  # noqa: E731
+    put("web-02", range(59, 63), "error_rate_pct", u(8, 12, 2))           # I4 canary flag
+    put("web-01", range(88, 90), "error_rate_pct", u(9, 15, 2))           # I7 DNS resolvers
+    put("web-02", range(88, 90), "error_rate_pct", u(9, 15, 2))
+    put("batch-01", [98], "cpu_pct", lambda: 86.2)                        # D4 nightly batch
+    put("batch-01", range(121, 128), "cpu_pct", u(72, 85))                # I8 slow batch
+    put("db-01", range(121, 128), "cpu_pct", u(82, 92))
+    for thu in (5, 12):                                                   # D5 weekly load test
+        h = thu * 24 + 15
+        for rid in ("web-01", "web-02"):
+            put(rid, [h], "p95_latency_ms", lambda: round(rng.uniform(900, 1150)))
+            put(rid, [h], "cpu_pct", u(70, 85))
+    put("analytics-01", [158], "cpu_pct", lambda: 68.4)                   # D7 noisy threshold
+    put("web-01", range(202, 206), "p95_latency_ms", lambda: round(rng.uniform(1550, 1900)))  # I10
+    for h in range(260, len(metrics["db-01"])):                           # I5 storage falls
+        metrics["db-01"][h]["free_storage_gb"] = max(34, 210 - 4 * (h - 260))
+    put("web-02", [274], "error_rate_pct", lambda: 1.4)                   # D6 rolling deploy
+    put("web-01", [274], "error_rate_pct", lambda: 0.9)
+
+
+def _oncall_logs(start: datetime) -> list[dict]:
+    at = lambda h, m=0: (start + timedelta(hours=h, minutes=m)).isoformat()  # noqa: E731
+    L = lambda h, m, src, lvl, msg: {"ts": at(h, m), "source": src, "level": lvl, "msg": msg}  # noqa: E731
+    out = [
+        # I9: new bucket policy only allows the VPC endpoint; batch-01 reaches S3 through nat-01.
+        L(22, 0, "deploy", "INFO", "terraform apply novapay-exports: bucket policy replaced "
+          "(deny s3:PutObject unless aws:SourceVpce = vpce-0e1exports)"),
+        *[L(27, 20 + 5 * k, "batch-01", "ERROR", "export upload s3://novapay-exports/settlement/2026-10-18.csv "
+            f"failed: AccessDenied (403), attempt {k + 1}/3") for k in range(3)],
+        # I4: canary on web-02 only, feature flag on; the errors don't name the flag.
+        L(58, 40, "deploy", "INFO", "checkout-web v2.14.1 canary on web-02 only: feature flag fx_rates_v2 enabled"),
+        *[L(59 + k // 3, 20 * (k % 3), "web-02", "ERROR",
+            "checkout: KeyError: 'rate_ccy' in quote handler (POST /checkout/quote)") for k in range(12)],
+        # I7: DHCP options changed to resolvers that don't know internal names.
+        L(87, 50, "deploy", "INFO", "network: VPC DHCP options set switched to dopt-0e7 (resolvers 10.0.9.2, 10.0.9.3)"),
+        *[L(88 + k // 3, 20 * (k % 3), src, "ERROR",
+            "upstream payments-api.internal: getaddrinfo EAI_AGAIN") for k in range(6) for src in ("web-01", "web-02")],
+        # I8: settlement release does one fee lookup per transaction.
+        L(117, 0, "deploy", "INFO", "settlement-batch v3.2.0 deployed: merchant fee lookup moved into the transaction loop"),
+        L(125, 0, "batch-01", "WARN", "settlement run still in progress at 05:00 (usual finish about 03:30); "
+          "1.9M queries to db-01 so far, a usual run makes about 40k"),
+        # D5: weekly load test, logged where people look.
+        L(135, 0, "web-01", "INFO", "loadtest: k6 scenario checkout-peak started (weekly, owner platform)"),
+        L(303, 0, "web-01", "INFO", "loadtest: k6 scenario checkout-peak started (weekly, owner platform)"),
+        # I6: credential rotated; the worker keeps the old one until it restarts (OOM at hour 190).
+        L(180, 0, "deploy", "INFO", "secrets-rotation: acquirer API credential rotated to version 2026-10-24; "
+          "previous version revoked"),
+        *[L(h, 5, "payments-worker-01", "ERROR", "capture POST acquirer /v3/capture -> 401 invalid_client")
+          for h in range(180, 190)],
+        L(190, 3, "payments-worker-01", "INFO", "payments-worker started; acquirer client initialised"),
+        # I10: debug logging pushed to web-01 only.
+        L(201, 30, "deploy", "INFO", "config push checkout-web (web-01 only): LOG_LEVEL=DEBUG for ticket OPS-311"),
+        *[L(h, 15, "web-01", "WARN", "slow request 1,840 ms: 71% of time in log handler flush") for h in range(202, 206)],
+        # I5: migration turns autovacuum off; the db logs only show the table growing.
+        L(259, 0, "deploy", "INFO", "core-db migration 0142 applied: autovacuum disabled on payment_events for the backfill"),
+        L(280, 0, "db-01", "WARN", "pg_stat: payment_events n_dead_tup 31,402,117; relation size 168 GB"),
+        L(300, 0, "db-01", "WARN", "pg_stat: payment_events n_dead_tup 48,112,330; relation size 205 GB"),
+        # D6: rolling deploy drains web-02 for about 12 minutes.
+        L(274, 0, "deploy", "INFO", "checkout-web v2.14.2 rolling deploy: DB pool size 60 -> 20; web-02 drained first"),
+        L(274, 12, "web-02", "INFO", "back in service after rolling restart"),
+        L(274, 15, "web-01", "INFO", "drained for rolling restart"),
+        L(274, 26, "web-01", "INFO", "back in service after rolling restart"),
+        # I11: clock not synchronised, service tokens look issued in the future.
+        L(294, 10, "payments-worker-01", "WARN", "chronyd: no selectable time sources; clock not synchronised"),
+        L(295, 10, "payments-worker-01", "WARN", "chronyd: no selectable time sources; clock not synchronised"),
+        *[L(296, 10 * k, "payments-worker-01", "ERROR",
+            "auth-service rejected service token: iat 2026-10-29T08:01:34Z is in the future") for k in range(5)],
+    ]
+    return out
 
 
 def _security(res: list[Resource]) -> dict:
@@ -248,6 +332,24 @@ ANSWER_KEY = {
         {"id": "D2", "resource": "sg-web", "looks_like": "Port open to 0.0.0.0/0", "why_fine": "Public HTTPS (443) on the checkout web tier is intended"},
         {"id": "D3", "resource": "analytics-01", "looks_like": "Large instance", "why_fine": "CPU 45-70%, sized correctly; its only problem is the missing tag (C5)"},
     ],
+    # On-call slice 2. Kept apart from "incidents" and "decoys" so the governance
+    # evidence check in eval/run.py scores the same items as before.
+    "oncall_incidents": [
+        {"id": "I4", "resource": "web-02", "symptom": "web-02 5xx errors 8-12% from 11:00 on 19 Oct; web-01 fine", "root_cause": "checkout-web v2.14.1 canary on web-02 enabled feature flag fx_rates_v2; its quote handler fails on a missing rate_ccy field", "fix": "Turn the flag off or roll back the canary"},
+        {"id": "I5", "resource": "db-01", "symptom": "db-01 free storage falls 4 GB/h from 27 Oct 20:00", "root_cause": "Migration 0142 disabled autovacuum on payment_events; dead tuples pile up and the table bloats", "fix": "Re-enable autovacuum and run VACUUM on payment_events"},
+        {"id": "I6", "resource": "payments-worker-01", "symptom": "Captures fail with 401 invalid_client from 24 Oct 12:05 until the next restart", "root_cause": "The acquirer API credential was rotated and the old one revoked; the worker loads credentials only at start-up and keeps using the revoked one", "fix": "Restart the worker now; make it reload credentials on rotation"},
+        {"id": "I7", "resource": "web-01,web-02", "symptom": "Checkout errors 9-15% on both web instances from 16:00 on 20 Oct", "root_cause": "VPC DHCP options switched to custom DNS resolvers (dopt-0e7) that can't resolve internal names", "fix": "Revert the DHCP options set"},
+        {"id": "I8", "resource": "batch-01,db-01", "symptom": "Settlement batch still running at 05:00 on 22 Oct, db-01 CPU high past the nightly window", "root_cause": "settlement-batch v3.2.0 moved the merchant fee lookup into the transaction loop: one query per transaction (N+1), 1.9M queries", "fix": "Roll back to v3.1 or batch the fee lookup"},
+        {"id": "I9", "resource": "batch-01,novapay-exports", "symptom": "Settlement export upload to novapay-exports denied (403) on 18 Oct", "root_cause": "New bucket policy allows PutObject only through VPC endpoint vpce-0e1exports, but batch-01 reaches S3 through nat-01", "fix": "Add the S3 gateway endpoint to batch-01's route table, or relax the policy until it exists"},
+        {"id": "I10", "resource": "web-01", "symptom": "web-01 p95 latency 1.5-1.9 s from 10:00 on 25 Oct; web-02 fine", "root_cause": "Config push set LOG_LEVEL=DEBUG on web-01; request time goes to flushing logs", "fix": "Set the log level back to INFO"},
+        {"id": "I11", "resource": "payments-worker-01", "symptom": "Service tokens rejected as issued in the future from 08:00 on 29 Oct", "root_cause": "chronyd lost its time sources and the worker's clock drifted ahead", "fix": "Restore NTP sources and resync the clock"},
+    ],
+    "oncall_decoys": [
+        {"id": "D4", "resource": "batch-01", "looks_like": "CPU 86% at 02:00 on 21 Oct", "why_fine": "Nightly settlement batch, 01:00-04:00 UTC"},
+        {"id": "D5", "resource": "web-01", "looks_like": "Checkout p95 about 1 s at 15:00 on 29 Oct", "why_fine": "Weekly Thursday load test, 15:00-16:00 UTC; error rate normal"},
+        {"id": "D6", "resource": "web-02", "looks_like": "web-02 error rate 1.4% at 10:00 on 28 Oct", "why_fine": "Planned rolling deploy drained web-02 for about 12 minutes"},
+        {"id": "D7", "resource": "analytics-01", "looks_like": "CPU 68% at 14:00 on 23 Oct", "why_fine": "Normal load (45-70%); the 65% threshold is known to be noisy"},
+    ],
 }
 
 
@@ -255,6 +357,7 @@ def generate(out_dir: Path, seed: int = SEED) -> dict[str, Path]:
     rng = random.Random(seed)
     res = _resources()
     metrics = _metrics(rng)
+    _oncall_overlays(metrics, random.Random(seed + 1))
     files = {
         "inventory.json": [r.__dict__ for r in res],
         "costs.json": _costs(res, rng),
