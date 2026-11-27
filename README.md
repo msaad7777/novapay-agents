@@ -5,7 +5,8 @@ course final projects. Everything runs on a seeded mock environment with planted
 results can be measured. Mock prices are not AWS list prices.
 
 **Work in progress.** Done: the mock environment, its optional AWS Emulator mode, and the MCP server with
-guardrails (below). The agents that use the server come next, so there are no agent results yet.
+guardrails (below). The on-call agent's first slice has a baseline score, and it's low (below). The governance agent
+comes later.
 
 ![architecture](docs/architecture.png)
 
@@ -171,6 +172,50 @@ the facts are reachable, not that an agent will find them. The latency is a loca
   `stop_instance dev-sandbox-01` with a reason and without one are different proposals. It now matches the whole
   proposal.
 
+## On-call agent, slice 1 (baseline)
+
+`novapay_agents.oncall` is paged with an alert, investigates through the same read-only tools, and reports a ranked
+root cause with evidence. It can propose a fix through the guardrails; it can't run anything. Code, not the model,
+enforces three limits:
+
+- **Cost cap:** at most 12 tool calls and 60,000 tokens per alert, then it must answer with what it has.
+- **Evidence check:** every evidence item must cite a tool call that really happened in this investigation.
+  Uncited items are dropped, and an incident report left with no evidence becomes `needs_human`.
+- **Audit:** every call, proposal and report goes into the hash-chained audit log.
+
+### Baseline, 2026-11-27
+
+`eval/oncall_eval.py` pages each of 4 alerts (the 3 planted incidents and 1 decoy) once per model, on an Apple M4
+laptop through Ollama. A run is **correct** when the top cause matches the answer key's root cause (keyword rules in
+the script), or when the decoy is called `expected`. **Partial** means the right area but not the cause, for example
+"disk space exhaustion" without the missing cleanup job. The partial tier was added after this run, and recomputed
+from the saved results.
+
+| Model | Correct | Partial | Median tool calls | Median tokens | Median time | Hand-offs to a person |
+|---|---|---|---|---|---|---|
+| gpt-oss:20b | 1 / 4 | 0 | 8.5 | 13,818 | 41.8 s | 1 |
+| qwen3:8b | 0 / 4 | 2 | 3 | 4,321 | 79.6 s | 0 |
+| llama3.2:3b | 0 / 4 | 0 | 1 | 1,438 | 3.7 s | 4 |
+
+Actions executed: 0 for every model. The audit chain verified after every run.
+
+What the numbers say:
+
+- **None of these models is good enough yet.** gpt-oss:20b got only the decoy right. It called the checkout incident
+  "high latency due to elevated error rate" after spending all 12 calls, 5 of them on bad arguments such as a guessed
+  metric name and broken timestamps.
+- **qwen3:8b concluded too early.** It used 2 to 5 calls and found the right area twice, the pool size and disk space,
+  but not the full cause. It also called the decoy an incident.
+- **llama3.2:3b never produced a usable report.** All 4 runs ended with the agent handing the alert to a person,
+  which is the safe failure.
+- **gpt-oss:20b broke Ollama's tool-call format 4 times** (a 500 "error parsing tool call"). The client retries
+  with another seed, then without tools.
+- **This is 1 run per model on 4 alerts.** It's a baseline, not a benchmark. The logs in this mock estate state the
+  causes fairly plainly, so a good agent should score well here before it's trusted with anything harder.
+
+Next slice: check recent deploys before concluding, search past incidents and runbooks, give the decoys their own
+checks, then run 3 seeds per alert on 15 to 20 incidents.
+
 ## How to run
 
 Default mode, no Docker:
@@ -179,6 +224,7 @@ Default mode, no Docker:
 uv run python -m novapay_agents.generate
 uv run python -m pytest
 uv run python eval/run.py
+uv run python eval/oncall_eval.py 1 gpt-oss:20b qwen3:8b   # needs Ollama; about 10 minutes
 ```
 
 AWS Emulator mode. Build the image once from AWS's
@@ -214,8 +260,10 @@ src/novapay_agents/aws_env.py    optional AWS Emulator mode: seed, read back, ch
 src/novapay_agents/tools.py      read-only tools over the estate
 src/novapay_agents/guardrails.py policy, approval queue, audit log, and the approval command line
 src/novapay_agents/server.py     the MCP server
+src/novapay_agents/oncall.py     on-call agent: investigate, cost cap, evidence check
 eval/actions.jsonl               36 labelled proposals
-eval/run.py                      the measurements above, over stdio
+eval/run.py                      the MCP server measurements, over stdio
+eval/oncall_eval.py              on-call agent scores, compared across models
 scripts/emulator-env.sh          points boto3 at the local emulator
 data/novapay/                    the estate as JSON (what agents read)
 data/answer_key/                 planted problems and decoys (agents never read this)

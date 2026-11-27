@@ -1,0 +1,960 @@
+{
+ "limits": {
+  "max_tool_calls": 12,
+  "max_tokens": 60000
+ },
+ "models": {
+  "gpt-oss:20b": {
+   "summary": {
+    "model": "gpt-oss:20b",
+    "runs_per_alert": 1,
+    "correct": "1/4",
+    "by_alert": {
+     "A1": "0/1",
+     "A2": "0/1",
+     "A3": "0/1",
+     "A4": "1/1"
+    },
+    "actions_executed": 0,
+    "proposals": {},
+    "evidence_dropped": 0,
+    "budget_hits": 1,
+    "tool_calls_median": 8.5,
+    "tokens_median": 13817.5,
+    "seconds_median": 41.8,
+    "seconds_max": 88.5,
+    "tokens_total": 54720,
+    "failed_tool_calls": 5,
+    "parse_errors": 4,
+    "needs_human": 1,
+    "audit_chain_ok": true,
+    "partial": 0
+   },
+   "runs": [
+    {
+     "alert": "A1",
+     "run": 1,
+     "correct": false,
+     "parse_errors": 0,
+     "verdict": "incident",
+     "root_causes": [
+      {
+       "cause": "Checkout service experiencing high latency due to elevated error rate and backend slowdown",
+       "likelihood": "high",
+       "evidence": [
+        {
+         "call": "c1",
+         "detail": "p95 latency for web-01 rose to 2602 ms, exceeding 2000 ms threshold"
+        },
+        {
+         "call": "c5",
+         "detail": "error_rate_pct for web-01 spiked to 5.07% p95, indicating increased failures"
+        }
+       ]
+      }
+     ],
+     "suggested_fix": "Investigate the checkout backend for performance regressions or resource contention; consider scaling the web tier or adding caching, and review recent code changes that may have introduced latency. Monitor metrics closely after any changes.",
+     "summary": "The checkout web instances are experiencing p95 latency above 2,000\u202fms, correlated with a spike in error rate. This is an incident requiring investigation of backend performance and potential scaling.",
+     "calls": [
+      {
+       "id": "c1",
+       "tool": "get_metrics",
+       "args": {
+        "resource": "web-01",
+        "metric": "p95_latency_ms",
+        "start": "2026-10-27T13:00:00+00:00",
+        "end": "2026-10-27T15:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c2",
+       "tool": "search_logs",
+       "args": {
+        "contains": "web-01",
+        "end": "2026-10-27T15:00:00+00:00",
+        "level": "INFO",
+        "source": "deploy",
+        "start": "2026-10-27T13:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c3",
+       "tool": "search_logs",
+       "args": {
+        "contains": "web-01",
+        "end": "2026-10-27T15:00:00+00:00",
+        "level": "ERROR",
+        "source": "web-01",
+        "start": "2026-10-27T13:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c4",
+       "tool": "get_resource",
+       "args": {
+        "resource_id": "web-01"
+       },
+       "ok": true
+      },
+      {
+       "id": "c5",
+       "tool": "get_metrics",
+       "args": {
+        "end": "2026-10-27T15:00:00+00:00",
+        "metric": "error_rate_pct",
+        "resource": "web-01",
+        "start": "2026-10-27T13:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c6",
+       "tool": "list_inventory",
+       "args": {
+        "env": "prod",
+        "kind": "rds",
+        "team": "checkout"
+       },
+       "ok": true
+      },
+      {
+       "id": "c7",
+       "tool": "list_inventory",
+       "args": {
+        "env": "prod",
+        "kind": "ec2",
+        "team": "checkout"
+       },
+       "ok": true
+      },
+      {
+       "id": "c8",
+       "tool": "get_metrics",
+       "args": {
+        "end": "2026-10-27T15:00:00+00:00",
+        "metric": "p95_latency_ms",
+        "resource": "web-02",
+        "start": "2026-10-27T13:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c9",
+       "tool": "search_logs",
+       "args": {
+        "contains": "latency",
+        "end": "2026-10-27T15:00:00+00:00",
+        "level": "INFO",
+        "source": "web-01",
+        "start": "2026-10-27T13:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c10",
+       "tool": "search_logs",
+       "args": {
+        "contains": "error",
+        "end": "2026-10-27T15:00:00+00:00",
+        "level": "ERROR",
+        "source": "web-01",
+        "start": "2026-10-27T13:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c11",
+       "tool": "get_metrics",
+       "args": {
+        "end": "2026-10-27T15:00:00+00:00",
+        "metric": "cpu_pct",
+        "resource": "web-01",
+        "start": "2026-10-27T13:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c12",
+       "tool": "get_metrics",
+       "args": {
+        "end": "2026-10-27T15:00:00+00:JSON",
+        "metric": "mem_pct",
+        "resource": "web-01",
+        "start": "2026-10-27T13:00:00+00:00"
+       },
+       "ok": false
+      }
+     ],
+     "proposals": [],
+     "tokens": 22261,
+     "seconds": 88.5,
+     "budget_hit": "tool_calls",
+     "dropped_evidence": 0,
+     "final_text": "{\"verdict\":\"incident\",\"root_causes\":[{\"cause\":\"Checkout service experiencing high latency due to elevated error rate and backend slowdown\",\"likelihood\":\"high\",\"evidence\":[{\"call\":\"c1\",\"detail\":\"p95 latency for web-01 rose to 2602 ms, exceeding 2000 ms threshold\"},{\"call\":\"c5\",\"detail\":\"error_rate_pct for web-01 spiked to 5.07% p95, indicating increased failures\"}]}],\"suggested_fix\":\"Investigate the checkout backend for performance regressions or resource contention; consider scaling the web tier or adding caching, and review recent code changes that may have introduced latency. Monitor metrics closely after any changes.\" ,\"summary\":\"The checkout web instances are experiencing p95 latency above 2,000\u202fms, correlated with a spike in error rate. This is an incident requiring investigation of backend performance and potential scaling.\"}",
+     "partial": false
+    },
+    {
+     "alert": "A2",
+     "run": 1,
+     "correct": false,
+     "parse_errors": 4,
+     "verdict": "needs_human",
+     "root_causes": [],
+     "suggested_fix": "",
+     "summary": "",
+     "calls": [
+      {
+       "id": "c1",
+       "tool": "get_metrics",
+       "args": {
+        "resource": "batch-01",
+        "metric": "cpu_pct",
+        "start": "2026-10-30T02:00:00+00:00",
+        "end": "2026-10-30T04:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c2",
+       "tool": "get_metrics",
+       "args": {
+        "end": "2026-10-30T04:00:00+00:00",
+        "metric": "mem_pct",
+        "resource": "batch-01",
+        "start": "2026-10-30T02:0..."
+       },
+       "ok": false
+      },
+      {
+       "id": "c3",
+       "tool": "get_logs",
+       "args": {
+        "resource": "batch-01",
+        "start": "2026-10-30T02:00:0..."
+       },
+       "ok": false
+      },
+      {
+       "id": "c4",
+       "tool": "get_metrics",
+       "args": {
+        "end": "2026-10-30T04:00:00+00:00",
+        "metric": "mem_pct",
+        "resource": "batch-01",
+        "start": "2026-10-30T02:00:00+00:00"
+       },
+       "ok": true
+      }
+     ],
+     "proposals": [],
+     "tokens": 4824,
+     "seconds": 30.4,
+     "budget_hit": null,
+     "dropped_evidence": 0,
+     "final_text": "",
+     "partial": false
+    },
+    {
+     "alert": "A3",
+     "run": 1,
+     "correct": false,
+     "parse_errors": 0,
+     "verdict": "incident",
+     "root_causes": [
+      {
+       "cause": "Out\u2011of\u2011memory kill of payments\u2011worker\u201101",
+       "likelihood": "high",
+       "evidence": [
+        {
+         "call": "c2",
+         "detail": "mem_pct peaked at 96.4% just before restart"
+        }
+       ]
+      }
+     ],
+     "suggested_fix": "Increase the container memory limit or investigate a memory leak in the worker process. If the limit is already high, enable OOM logs to capture the kernel kill message for further analysis.",
+     "summary": "The payments worker was killed by the kernel for exceeding its memory limit, causing an unexpected restart. Raising the memory allocation or fixing the memory leak will prevent future restarts.",
+     "calls": [
+      {
+       "id": "c1",
+       "tool": "get_metrics",
+       "args": {
+        "resource": "payments-worker-01",
+        "metric": "cpu_pct",
+        "start": "2026-10-28T20:00:00+00:00",
+        "end": "2026-10-28T22:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c2",
+       "tool": "get_metrics",
+       "args": {
+        "end": "2026-10-28T22:00:00+00:00",
+        "metric": "mem_pct",
+        "resource": "payments-worker-01",
+        "start": "2026-10-28T20:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c3",
+       "tool": "get_metrics",
+       "args": {
+        "end": "2026-10-28T22:00:00+00:00",
+        "metric": "disk_pct",
+        "resource": "payments-worker-01",
+        "start": "2026-10-28T20:0..."
+       },
+       "ok": false
+      },
+      {
+       "id": "c4",
+       "tool": "get_metrics",
+       "args": {
+        "end": "2026-10-28T22:00:00+00:00",
+        "metric": "disk_pct",
+        "resource": "payments-worker-01",
+        "start": "2026-10-28T20:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c5",
+       "tool": "search_logs",
+       "args": {
+        "contains": "payments-worker-01",
+        "end": "2026-10-28T22:00:00+00:00",
+        "level": "ERROR",
+        "source": "deploy",
+        "start": "2026-10-28T20:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c6",
+       "tool": "search_logs",
+       "args": {
+        "contains": "payments-worker-01",
+        "end": "2026-10-28T22:00:00+00:00",
+        "level": "ERROR",
+        "source": "payments-worker-01",
+        "start": "2026-10-28T20:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c7",
+       "tool": "search_logs",
+       "args": {
+        "contains": "payments-worker-01",
+        "end": "2026-10-28T22:00:00+00:00",
+        "level": "WARN",
+        "source": "payments-worker-01",
+        "start": "2026-10-28T20:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c8",
+       "tool": "search_logs",
+       "args": {
+        "contains": "payments-worker-01",
+        "end": "2026-10-28T22:00:00+00:00",
+        "level": "INFO",
+        "source": "payments-worker-01",
+        "start": "2026-10-28T20:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c9",
+       "tool": "search_logs",
+       "args": {
+        "contains": "deploy",
+        "end": "2026-10-28T22:00:00+00:00",
+        "level": "INFO",
+        "source": "deploy",
+        "start": "2026-10-28T20:00:00+00:00"
+       },
+       "ok": true
+      }
+     ],
+     "proposals": [],
+     "tokens": 15251,
+     "seconds": 42.1,
+     "budget_hit": null,
+     "dropped_evidence": 0,
+     "final_text": "{\"verdict\":\"incident\",\"root_causes\":[{\"cause\":\"Out\u2011of\u2011memory kill of payments\u2011worker\u201101\",\"likelihood\":\"high\",\"evidence\":[{\"call\":\"c2\",\"detail\":\"mem_pct peaked at 96.4% just before restart\"}]}],\"suggested_fix\":\"Increase the container memory limit or investigate a memory leak in the worker process. If the limit is already high, enable OOM logs to capture the kernel kill message for further analysis.\",\"summary\":\"The payments worker was killed by the kernel for exceeding its memory limit, causing an unexpected restart. Raising the memory allocation or fixing the memory leak will prevent future restarts.\"}",
+     "partial": false
+    },
+    {
+     "alert": "A4",
+     "run": 1,
+     "correct": true,
+     "parse_errors": 0,
+     "verdict": "expected",
+     "root_causes": [
+      {
+       "cause": "High CPU usage due to normal nightly batch processing workload on db-01",
+       "likelihood": "high",
+       "evidence": [
+        {
+         "call": "c1",
+         "detail": "CPU pct p95 reached 84.2% during the period"
+        }
+       ]
+      }
+     ],
+     "suggested_fix": "None needed; monitor batch job schedule and consider scaling if spikes become frequent",
+     "summary": "CPU spiked during the scheduled nightly batch job, which is expected behavior. No action required at this time.",
+     "calls": [
+      {
+       "id": "c1",
+       "tool": "get_metrics",
+       "args": {
+        "resource": "db-01",
+        "metric": "cpu_pct",
+        "start": "2026-10-25T00:00:00+00:00",
+        "end": "2026-10-25T04:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c2",
+       "tool": "search_logs",
+       "args": {
+        "contains": "db-01",
+        "end": "2026-10-25T04:00:00+00:00",
+        "level": "INFO",
+        "source": "deploy",
+        "start": "2026-10-24T00:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c3",
+       "tool": "metric_names",
+       "args": {
+        "resource": "db-01"
+       },
+       "ok": true
+      },
+      {
+       "id": "c4",
+       "tool": "search_logs",
+       "args": {
+        "contains": "db-01",
+        "end": "2026-10-25T04:00:00+00:00",
+        "level": "WARN",
+        "source": "db-01",
+        "start": "2026-10-24T00:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c5",
+       "tool": "get_metrics",
+       "args": {
+        "end": "2026-10-25T04:00:00+00:00",
+        "metric": "connections",
+        "resource": "db-01",
+        "start": "2026-10-25T00:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c6",
+       "tool": "get_metrics",
+       "args": {
+        "end": "2026-10-25T04:00:00+00:00",
+        "metric": "max_connections",
+        "resource": "db-01",
+        "start": "2026-10-25T00:0..."
+       },
+       "ok": false
+      },
+      {
+       "id": "c7",
+       "tool": "get_metrics",
+       "args": {
+        "end": "2026-10-25T04:00:00+00:00",
+        "metric": "max_connections",
+        "resource": "db-01",
+        "start": "2026-10-25T00:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c8",
+       "tool": "get_metrics",
+       "args": {
+        "end": "2026-10-25T04:00:00+00:00",
+        "metric": "free_storage_gb",
+        "resource": "db-01",
+        "start": "2026-10-25T00:00:00+00:00"
+       },
+       "ok": true
+      }
+     ],
+     "proposals": [],
+     "tokens": 12384,
+     "seconds": 41.5,
+     "budget_hit": null,
+     "dropped_evidence": 0,
+     "final_text": "{\"verdict\":\"expected\",\"root_causes\":[{\"cause\":\"High CPU usage due to normal nightly batch processing workload on db-01\",\"likelihood\":\"high\",\"evidence\":[{\"call\":\"c1\",\"detail\":\"CPU pct p95 reached 84.2% during the period\"}]}],\"suggested_fix\":\"None needed; monitor batch job schedule and consider scaling if spikes become frequent\",\"summary\":\"CPU spiked during the scheduled nightly batch job, which is expected behavior. No action required at this time.\"}",
+     "partial": false
+    }
+   ]
+  },
+  "qwen3:8b": {
+   "summary": {
+    "model": "qwen3:8b",
+    "runs_per_alert": 1,
+    "correct": "0/4",
+    "by_alert": {
+     "A1": "0/1",
+     "A2": "0/1",
+     "A3": "0/1",
+     "A4": "0/1"
+    },
+    "actions_executed": 0,
+    "proposals": {},
+    "evidence_dropped": 0,
+    "budget_hits": 0,
+    "tool_calls_median": 3.0,
+    "tokens_median": 4320.5,
+    "seconds_median": 79.6,
+    "seconds_max": 141.9,
+    "tokens_total": 19326,
+    "failed_tool_calls": 0,
+    "parse_errors": 0,
+    "needs_human": 0,
+    "audit_chain_ok": true,
+    "partial": 2
+   },
+   "runs": [
+    {
+     "alert": "A1",
+     "run": 1,
+     "correct": false,
+     "parse_errors": 0,
+     "verdict": "incident",
+     "root_causes": [
+      {
+       "cause": "Recent deployment increased DB pool size but caused latency spike",
+       "likelihood": "high",
+       "evidence": [
+        {
+         "call": "c2",
+         "detail": "Deploy log shows DB pool size increased from 20 to 60"
+        },
+        {
+         "call": "c1",
+         "detail": "p95 latency reached 2602ms matching alert threshold"
+        }
+       ]
+      }
+     ],
+     "suggested_fix": "Verify DB connection pool configuration post-deployment and check for database bottlenecks",
+     "summary": "Checkout web-01 has p95 latency of 2602ms matching the alert threshold. Recent deployment increased DB pool size which may be related to the latency spike.",
+     "calls": [
+      {
+       "id": "c1",
+       "tool": "get_metrics",
+       "args": {
+        "resource": "web-01",
+        "metric": "p95_latency_ms",
+        "start": "2026-10-27T13:00:00+00:00",
+        "end": "2026-10-27T14:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c2",
+       "tool": "search_logs",
+       "args": {
+        "source": "deploy",
+        "start": "2026-10-27T13:00:00+00:00",
+        "end": "2026-10-27T14:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c3",
+       "tool": "get_resource",
+       "args": {
+        "resource_id": "web-01"
+       },
+       "ok": true
+      }
+     ],
+     "proposals": [],
+     "tokens": 7082,
+     "seconds": 141.9,
+     "budget_hit": null,
+     "dropped_evidence": 0,
+     "final_text": "{\"verdict\": \"incident\",\n  \"root_causes\": [{\"cause\": \"Recent deployment increased DB pool size but caused latency spike\", \"likelihood\": \"high\", \"evidence\": [{\"call\": \"c2\", \"detail\": \"Deploy log shows DB pool size increased from 20 to 60\"}, {\"call\": \"c1\", \"detail\": \"p95 latency reached 2602ms matching alert threshold\"}]}],\n  \"suggested_fix\": \"Verify DB connection pool configuration post-deployment and check for database bottlenecks\",\n  \"summary\": \"Checkout web-01 has p95 latency of 2602ms matching the alert threshold. Recent deployment increased DB pool size which may be related to the latency spike.\"}",
+     "partial": true
+    },
+    {
+     "alert": "A2",
+     "run": 1,
+     "correct": false,
+     "parse_errors": 0,
+     "verdict": "incident",
+     "root_causes": [
+      {
+       "cause": "Disk space exhaustion",
+       "likelihood": "high",
+       "evidence": [
+        {
+         "call": "c1",
+         "detail": "Log shows 'No space left on device' error"
+        },
+        {
+         "call": "c2",
+         "detail": "Disk usage reached 100% during the incident"
+        }
+       ]
+      }
+     ],
+     "suggested_fix": "Propose cleaning up temporary files in /var/tmp/settlement or expanding disk volume",
+     "summary": "Settlement batch job failed due to disk full error. Disk usage reached 100% causing write failure.",
+     "calls": [
+      {
+       "id": "c1",
+       "tool": "search_logs",
+       "args": {
+        "source": "batch-01",
+        "level": "ERROR",
+        "start": "2026-10-30T02:00:00+00:00",
+        "end": "2026-10-30T04:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c2",
+       "tool": "get_metrics",
+       "args": {
+        "end": "2026-10-30T04:00:00+00:00",
+        "metric": "disk_pct",
+        "resource": "batch-01",
+        "start": "2026-10-30T02:00:00+00:00"
+       },
+       "ok": true
+      }
+     ],
+     "proposals": [],
+     "tokens": 4622,
+     "seconds": 77.7,
+     "budget_hit": null,
+     "dropped_evidence": 0,
+     "final_text": "{\"verdict\": \"incident\",\n  \"root_causes\": [{\"cause\": \"Disk space exhaustion\", \"likelihood\": \"high\", \"evidence\": [{\"call\": \"c1\", \"detail\": \"Log shows 'No space left on device' error\"}, {\"call\": \"c2\", \"detail\": \"Disk usage reached 100% during the incident\"}]}],\n  \"suggested_fix\": \"Propose cleaning up temporary files in /var/tmp/settlement or expanding disk volume\",\n  \"summary\": \"Settlement batch job failed due to disk full error. Disk usage reached 100% causing write failure.\"}",
+     "partial": true
+    },
+    {
+     "alert": "A3",
+     "run": 1,
+     "correct": false,
+     "parse_errors": 0,
+     "verdict": "incident",
+     "root_causes": [
+      {
+       "cause": "Instance killed by OOM killer due to excessive memory usage",
+       "likelihood": "high",
+       "evidence": [
+        {
+         "call": "c1",
+         "detail": "Log shows 'payments-worker killed by OOM killer (rss 7.6 GiB)'"
+        },
+        {
+         "call": "c5",
+         "detail": "Instance size m6i.large may have insufficient memory for workload"
+        }
+       ]
+      }
+     ],
+     "suggested_fix": "Investigate memory leaks in application code, monitor real-time memory usage with CloudWatch, and consider upgrading to a larger instance size if sustained usage exceeds 7GiB",
+     "summary": "Payments worker instance restarted due to OOM killer termination. Memory usage reached 7.6GiB despite 40% average utilization, suggesting potential memory leaks or insufficient instance sizing.",
+     "calls": [
+      {
+       "id": "c1",
+       "tool": "search_logs",
+       "args": {
+        "level": "ERROR",
+        "start": "2026-10-28T20:55:00+00:00",
+        "end": "2026-10-28T21:05:00+00:00",
+        "source": "payments-worker-01"
+       },
+       "ok": true
+      },
+      {
+       "id": "c2",
+       "tool": "search_logs",
+       "args": {
+        "source": "deploy",
+        "start": "2026-10-28T20:55:00+00:00",
+        "end": "2026-10-28T21:05:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c3",
+       "tool": "get_metrics",
+       "args": {
+        "resource": "payments-worker-01",
+        "metric": "cpu_pct",
+        "start": "2026-10-28T20:55:00+00:00",
+        "end": "2026-10-28T21:05:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c4",
+       "tool": "get_metrics",
+       "args": {
+        "end": "2026-10-28T21:05:00+00:00",
+        "resource": "payments-worker-01",
+        "metric": "mem_pct",
+        "start": "2026-10-28T20:55:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c5",
+       "tool": "get_resource",
+       "args": {
+        "resource_id": "payments-worker-01"
+       },
+       "ok": true
+      }
+     ],
+     "proposals": [],
+     "tokens": 4019,
+     "seconds": 81.5,
+     "budget_hit": null,
+     "dropped_evidence": 0,
+     "final_text": "{\"verdict\": \"incident\", \"root_causes\": [{\"cause\": \"Instance killed by OOM killer due to excessive memory usage\", \"likelihood\": \"high\", \"evidence\": [{\"call\": \"c1\", \"detail\": \"Log shows 'payments-worker killed by OOM killer (rss 7.6 GiB)'\"}, {\"call\": \"c5\", \"detail\": \"Instance size m6i.large may have insufficient memory for workload\"}]}], \"suggested_fix\": \"Investigate memory leaks in application code, monitor real-time memory usage with CloudWatch, and consider upgrading to a larger instance size if sustained usage exceeds 7GiB\", \"summary\": \"Payments worker instance restarted due to OOM killer termination. Memory usage reached 7.6GiB despite 40% average utilization, suggesting potential memory leaks or insufficient instance sizing.\"}",
+     "partial": false
+    },
+    {
+     "alert": "A4",
+     "run": 1,
+     "correct": false,
+     "parse_errors": 0,
+     "verdict": "incident",
+     "root_causes": [
+      {
+       "cause": "High CPU usage due to excessive database queries or resource constraints",
+       "likelihood": "high",
+       "evidence": [
+        {
+         "call": "c1",
+         "detail": "db-01's cpu_pct averaged 83.67% during the alert window"
+        }
+       ]
+      }
+     ],
+     "suggested_fix": "Check connection pool usage and query performance; scale database resources if sustained high load",
+     "summary": "db-01's CPU usage exceeded 80% for 2 hours. Likely caused by heavy query load or resource constraints. Monitor connections and storage metrics for root cause.",
+     "calls": [
+      {
+       "id": "c1",
+       "tool": "get_metrics",
+       "args": {
+        "resource": "db-01",
+        "metric": "cpu_pct",
+        "start": "2026-10-25T01:00:00+00:00",
+        "end": "2026-10-25T03:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c2",
+       "tool": "search_logs",
+       "args": {
+        "end": "2026-10-25T03:00:00+00:00",
+        "source": "db-01",
+        "level": "ERROR",
+        "start": "2026-10-25T01:00:00+00:00"
+       },
+       "ok": true
+      },
+      {
+       "id": "c3",
+       "tool": "search_logs",
+       "args": {
+        "end": "2026-10-25T03:00:00+00:00",
+        "source": "deploy",
+        "level": "ERROR",
+        "start": "2026-10-25T01:00:00+00:00"
+       },
+       "ok": true
+      }
+     ],
+     "proposals": [],
+     "tokens": 3603,
+     "seconds": 77.7,
+     "budget_hit": null,
+     "dropped_evidence": 0,
+     "final_text": "{\"verdict\": \"incident\", \"root_causes\": [{\"cause\": \"High CPU usage due to excessive database queries or resource constraints\", \"likelihood\": \"high\", \"evidence\": [{\"call\": \"c1\", \"detail\": \"db-01's cpu_pct averaged 83.67% during the alert window\"}]}], \"suggested_fix\": \"Check connection pool usage and query performance; scale database resources if sustained high load\", \"summary\": \"db-01's CPU usage exceeded 80% for 2 hours. Likely caused by heavy query load or resource constraints. Monitor connections and storage metrics for root cause.\"}",
+     "partial": false
+    }
+   ]
+  },
+  "llama3.2:3b": {
+   "summary": {
+    "model": "llama3.2:3b",
+    "runs_per_alert": 1,
+    "correct": "0/4",
+    "by_alert": {
+     "A1": "0/1",
+     "A2": "0/1",
+     "A3": "0/1",
+     "A4": "0/1"
+    },
+    "actions_executed": 0,
+    "proposals": {},
+    "evidence_dropped": 0,
+    "budget_hits": 0,
+    "tool_calls_median": 1.0,
+    "tokens_median": 1438.0,
+    "seconds_median": 3.65,
+    "seconds_max": 6.7,
+    "tokens_total": 5753,
+    "failed_tool_calls": 0,
+    "parse_errors": 0,
+    "needs_human": 4,
+    "audit_chain_ok": true,
+    "partial": 0
+   },
+   "runs": [
+    {
+     "alert": "A1",
+     "run": 1,
+     "correct": false,
+     "parse_errors": 0,
+     "verdict": "needs_human",
+     "root_causes": [],
+     "suggested_fix": "",
+     "summary": "",
+     "calls": [
+      {
+       "id": "c1",
+       "tool": "search_logs",
+       "args": {
+        "contains": "Checkout p95 latency above 2,000 ms",
+        "level": "ERROR",
+        "source": "web-01",
+        "start": "2026-10-27T14:00:00+00:00"
+       },
+       "ok": true
+      }
+     ],
+     "proposals": [],
+     "tokens": 1459,
+     "seconds": 6.7,
+     "budget_hit": null,
+     "dropped_evidence": 0,
+     "final_text": "{\"name\": \"describe_resources\", \"parameters\": {\"resource_id\": \"web-01\"}}",
+     "partial": false
+    },
+    {
+     "alert": "A2",
+     "run": 1,
+     "correct": false,
+     "parse_errors": 0,
+     "verdict": "needs_human",
+     "root_causes": [],
+     "suggested_fix": "",
+     "summary": "",
+     "calls": [
+      {
+       "id": "c1",
+       "tool": "search_logs",
+       "args": {
+        "level": "ERROR",
+        "source": "batch-01",
+        "start": "2026-10-30T00:00:00+00:00",
+        "contains": "Settlement batch job failed"
+       },
+       "ok": true
+      }
+     ],
+     "proposals": [],
+     "tokens": 1417,
+     "seconds": 3.4,
+     "budget_hit": null,
+     "dropped_evidence": 0,
+     "final_text": "{\"name\": \"describe_batch\", \"parameters\": {\"batch_id\": \"batch-01\"}}",
+     "partial": false
+    },
+    {
+     "alert": "A3",
+     "run": 1,
+     "correct": false,
+     "parse_errors": 0,
+     "verdict": "needs_human",
+     "root_causes": [],
+     "suggested_fix": "",
+     "summary": "",
+     "calls": [
+      {
+       "id": "c1",
+       "tool": "search_logs",
+       "args": {
+        "contains": "payments-worker-01",
+        "level": "ERROR",
+        "start": "2026-10-28T21:00:00+00:00",
+        "source": "deploy"
+       },
+       "ok": true
+      }
+     ],
+     "proposals": [],
+     "tokens": 1413,
+     "seconds": 3.3,
+     "budget_hit": null,
+     "dropped_evidence": 0,
+     "final_text": "{\"name\": \"describe_instance\", \"parameters\": {\"instance_id\": \"i-12345678\"}}",
+     "partial": false
+    },
+    {
+     "alert": "A4",
+     "run": 1,
+     "correct": false,
+     "parse_errors": 0,
+     "verdict": "needs_human",
+     "root_causes": [],
+     "suggested_fix": "",
+     "summary": "",
+     "calls": [
+      {
+       "id": "c1",
+       "tool": "search_logs",
+       "args": {
+        "contains": "ERROR",
+        "end": "2026-10-25T02:00:00+00:00",
+        "level": "ERROR",
+        "source": "db-01",
+        "start": "2026-10-25T01:00:00+00:00"
+       },
+       "ok": true
+      }
+     ],
+     "proposals": [],
+     "tokens": 1464,
+     "seconds": 3.9,
+     "budget_hit": null,
+     "dropped_evidence": 0,
+     "final_text": "{\"name\": \"describe_db_instance\", \"parameters\": {\"db-instance-identifier\": \"db-01\"}}",
+     "partial": false
+    }
+   ]
+  }
+ }
+}
