@@ -53,7 +53,8 @@ def test_compare_counts_changes():
     assert result["inventory"] == (14, 15)
     assert result["s3_buckets"] == (1, 2)
     assert result["metric_points"][0] == result["metric_points"][1] - 1
-    assert result["logs"] == (30, 31)
+    n = len(mock["logs"])
+    assert result["logs"] == (n - 1, n)
 
 
 @pytest.mark.skipif(os.environ.get("NOVAPAY_AWS_EMULATOR") != "1", reason="needs a running, freshly seeded AWS Emulator")

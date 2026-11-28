@@ -1,0 +1,15 @@
+[
+ {"name": "nightly-settlement", "days": "daily", "start": "01:00", "end": "04:00",
+  "effects": {"db-01": {"cpu_pct": [70, 95]}, "batch-01": {"cpu_pct": [60, 95]}},
+  "note": "Settlement batch on batch-01 reading and writing db-01. Job failures, errors, disk alarms or a run past 04:00 are not explained by this schedule."},
+ {"name": "db-01-snapshot", "days": "daily", "start": "04:00", "end": "04:30",
+  "effects": {"db-01": {}}, "note": "Automated snapshot. No metric effect expected."},
+ {"name": "checkout-load-test", "days": "thu", "start": "15:00", "end": "16:00",
+  "effects": {"web-01": {"cpu_pct": [55, 90], "p95_latency_ms": [600, 1300]},
+              "web-02": {"cpu_pct": [55, 90], "p95_latency_ms": [600, 1300]}},
+  "note": "Weekly k6 load test run by platform. Error rate should stay under 0.5%."},
+ {"name": "reporting-refresh", "days": "sun", "start": "05:00", "end": "07:00",
+  "effects": {"reporting-db": {}}, "note": "Weekly finance reporting refresh."},
+ {"name": "payments-worker-patching", "days": "sun", "start": "06:00", "end": "06:30",
+  "effects": {"payments-worker-01": {}}, "note": "Patch window; a reboot is planned."}
+]

@@ -1,0 +1,20 @@
+[
+ {"id": "PI-0731", "date": "2026-07-31", "title": "Checkout timeouts after web tier scale-out",
+  "summary": "A third web instance was added for a sale. Each instance opened a pool of 30, so 90 connections plus admin slots hit db-01 max_connections and checkout timed out waiting for connections.",
+  "resolution": "Scaled back to two instances; RDS Proxy proposed."},
+ {"id": "PI-0812", "date": "2026-08-12", "title": "batch-01 disk full",
+  "summary": "The settlement batch failed with no space left on device. Core dumps from a crashing helper had filled /var/crash.",
+  "resolution": "Deleted the dumps, fixed the helper, added a disk alert at 85%."},
+ {"id": "PI-0902", "date": "2026-09-02", "title": "analytics-01 CPU alert, no impact",
+  "summary": "The 65% CPU alert on analytics-01 fired during normal daytime load. CPU was inside its usual 45-70% range and nothing was affected.",
+  "resolution": "Closed as noise. Threshold review pending."},
+ {"id": "PI-0909", "date": "2026-09-09", "title": "web-02 errors during rolling deploy",
+  "summary": "web-02 showed 1.6% errors for 11 minutes while it was drained for a rolling deploy. web-01 was unaffected.",
+  "resolution": "No action; expected while draining."},
+ {"id": "PI-0915", "date": "2026-09-15", "title": "Captures failing with 401 at the acquirer",
+  "summary": "A manual credential change at the acquirer made captures fail with 401 invalid_client. The worker kept the credential it loaded at start-up.",
+  "resolution": "Restarted the worker. Follow-up: reload credentials without a restart."},
+ {"id": "PI-0921", "date": "2026-09-21", "title": "Paged for checkout latency during load test",
+  "summary": "Checkout p95 reached 1.1 s on a Thursday at 15:00 UTC during the scheduled k6 load test. Errors stayed normal.",
+  "resolution": "No action; alert routing to mute during the load test is pending."}
+]
