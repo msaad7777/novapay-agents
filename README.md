@@ -238,7 +238,7 @@ wasted calls on bad arguments. Slice 2 moves as much of the investigation as it 
   the agent gets one more turn to fix it.
 - **16 alerts instead of 4.** There are 11 planted incidents and 5 decoys. The new incidents are added to the
   existing resources from their own random stream, so costs, inventory, budgets and security data are
-  byte-identical to before. Some new causes are only implied by the logs. For example, the disk-full alert (A6)
+  byte-identical to before. Some new causes are only implied by the logs. For example, the db-01 low-storage alert (A6)
   needs the agent to link a migration that turned off autovacuum to dead-tuple warnings hours later.
 
 The slice-1 agent is kept as `mode="slice1"`. The eval runs both agents on the same alerts, seeds and temperature,
