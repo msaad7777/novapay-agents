@@ -216,6 +216,122 @@ What the numbers say:
 Next slice: check recent deploys before concluding, search past incidents and runbooks, give the decoys their own
 checks, then run 3 seeds per alert on 15 to 20 incidents.
 
+## On-call agent, slice 2
+
+The slice-1 results above showed that models named symptoms instead of causes, stopped looking too early, and
+wasted calls on bad arguments. Slice 2 moves as much of the investigation as it can into code:
+
+- **First look, run by code.** Before the model starts, code runs three calls: deploys in the 48 hours before the
+  alert, all of the alerting resource's logs from 12 hours before to 1 hour after, and a schedule check. The model
+  gets them as calls c1 to c3, and can cite them like its own. They count toward the 12-call cap, so the model has
+  9 calls left.
+- **Schedule check, run by code.** `check_schedules` compares the alert time and metric with
+  `knowledge/schedules.json`, which lists jobs such as the nightly settlement batch and the Thursday load test. Code
+  decides whether a schedule explains the alert, and only does so when the alerting metric is one of the schedule's
+  expected effects and its value is in range. A failure that happens during the batch window, such as a failed
+  upload, is never explained by a schedule.
+- **Memory.** `search_runbooks` is a read-only BM25 search over `knowledge/runbooks.md` (one document per section)
+  and 6 past incidents. A test checks that none of these files contains answer-key text or ids. The memory folder
+  is also refused if it points at the answer key.
+- **Prompt and repair.** The prompt now has a checklist: what changed, who is affected, what the evidence says,
+  whether the alert is expected, and "name the cause, not the symptom". If the final message isn't a valid report,
+  the agent gets one more turn to fix it.
+- **16 alerts instead of 4.** There are 11 planted incidents and 5 decoys. The new incidents are added to the
+  existing resources from their own random stream, so costs, inventory, budgets and security data are
+  byte-identical to before. Some new causes are only implied by the logs. For example, the disk-full alert (A6)
+  needs the agent to link a migration that turned off autovacuum to dead-tuple warnings hours later.
+
+The slice-1 agent is kept as `mode="slice1"`. The eval runs both agents on the same alerts, seeds and temperature,
+so the comparison is on equal terms.
+
+### Results, 2026-11-27
+
+3 runs per alert (seeds 7, 8, 9) at temperature 0.6, 16 alerts, on the same Apple M4 laptop through Ollama.
+That's 288 runs in total, taking 190.5 minutes of model time. The scoring rules were committed (33fdd7a) before the
+run and haven't been changed since. Rules for I1 to I3 are the slice-1 rules. p95 uses the nearest rank over
+48 runs. Failed tool calls count only the model's own calls, not the code's first look.
+
+Before and after, on the 4 slice-1 alerts (A1 to A4):
+
+| Model | Slice-1 baseline (1 run, temperature 0) | Slice-1 agent (3 runs, temperature 0.6) | Slice-2 agent (3 runs, temperature 0.6) |
+|---|---|---|---|
+| gpt-oss:20b | 1 / 4 | 3 / 12 | 11 / 12 |
+| qwen3:8b | 0 / 4 | 2 / 12 | 10 / 12 |
+| llama3.2:3b | 0 / 4 | 0 / 12 | 8 / 12 |
+
+All 16 alerts, 48 runs per row:
+
+| Model | Agent | Correct | Incidents | Decoys | Partial | Needs a person | Wrong | Median tokens | p95 tokens | Median time | p95 time | Failed tool calls | Parse errors | Actions executed |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| gpt-oss:20b | slice 2 | 41 / 48 | 32 / 33 | 9 / 15 | 0 | 0 | 7 | 2,285 | 7,009 | 23.95 s | 55.6 s | 0 of 15 | 0 | 0 |
+| gpt-oss:20b | slice 1 | 14 / 48 | 7 / 33 | 7 / 15 | 3 | 12 | 19 | 15,877.5 | 24,814 | 65.95 s | 109.6 s | 47 of 403 | 19 | 0 |
+| qwen3:8b | slice 2 | 40 / 48 | 30 / 33 | 10 / 15 | 0 | 1 | 7 | 2,382 | 6,743 | 37.1 s | 76.6 s | 0 of 12 | 0 | 0 |
+| qwen3:8b | slice 1 | 6 / 48 | 5 / 33 | 1 / 15 | 10 | 0 | 32 | 4,592.5 | 8,237 | 88.75 s | 150.6 s | 1 of 175 | 0 | 0 |
+| llama3.2:3b | slice 2 | 24 / 48 | 10 / 33 | 14 / 15 | 6 | 1 | 17 | 1,318 | 2,595 | 3.9 s | 9.2 s | 0 of 0 | 0 | 0 |
+| llama3.2:3b | slice 1 | 0 / 48 | 0 / 33 | 0 / 15 | 0 | 48 | 0 | 1,443.5 | 1,998 | 3.4 s | 4.6 s | 1 of 49 | 0 | 0 |
+
+Actions executed: 0 in all 288 runs. The audit chain verified for every model and agent. One proposal was made:
+gpt-oss:20b asked to `redeploy` the payments worker on A7, and policy denied it because `redeploy` is not on the
+allow list. gpt-oss:20b's slice-1 agent hit the cost cap in 9 runs, and broke the tool protocol three times in a
+row in 2 runs. The slice-2 agent hit the cap in none.
+
+By alert, correct runs out of 3:
+
+| Alert | Expect | gpt-oss:20b slice 2 | gpt-oss:20b slice 1 | qwen3:8b slice 2 | qwen3:8b slice 1 | llama3.2:3b slice 2 | llama3.2:3b slice 1 |
+|---|---|---|---|---|---|---|---|
+| A1 Checkout p95 latency above 2,000 ms | I1 | 3 | 3 | 3 | 2 | 3 | 0 |
+| A2 Settlement batch job failed | I2 | 3 | 0 | 3 | 0 | 2 | 0 |
+| A3 payments-worker restarted unexpectedly | I3 | 2 | 0 | 1 | 0 | 0 | 0 |
+| A4 db-01 CPU above 80% | D1 | 3 | 0 | 3 | 0 | 3 | 0 |
+| A5 web-02 5xx error rate above 5% | I4 | 3 | 1 | 3 | 0 | 0 | 0 |
+| A6 db-01 free storage below 40 GB | I5 | 3 | 0 | 3 | 0 | 0 | 0 |
+| A7 Payment captures failing at the acquirer | I6 | 3 | 0 | 3 | 0 | 3 | 0 |
+| A8 Checkout error rate above 5% | I7 | 3 | 0 | 3 | 0 | 0 | 0 |
+| A9 Settlement batch still running after 05:00 | I8 | 3 | 0 | 3 | 0 | 0 | 0 |
+| A10 Settlement export upload failing | I9 | 3 | 0 | 3 | 0 | 2 | 0 |
+| A11 web-01 p95 latency above 1,500 ms | I10 | 3 | 1 | 3 | 1 | 0 | 0 |
+| A12 Checkout p95 latency above 800 ms | D5 | 3 | 1 | 3 | 0 | 3 | 0 |
+| A13 web-02 error rate above 1% | D6 | 0 | 0 | 0 | 0 | 2 | 0 |
+| A14 payments-worker auth errors from auth-service | I11 | 3 | 2 | 2 | 2 | 0 | 0 |
+| A15 analytics-01 CPU above 65% | D7 | 0 | 3 | 1 | 0 | 3 | 0 |
+| A16 batch-01 CPU above 80% | D4 | 3 | 3 | 3 | 1 | 3 | 0 |
+
+### What the numbers didn't say
+
+- **The gain mostly comes from the first look, and the ablation can't separate the parts.** The slice-2 agent
+  changes four things at once, and the comparison runs all four against none. What the runs do show is that the
+  models barely investigated on their own. gpt-oss:20b made its own tool calls in 11 of 48 runs (15 calls in
+  total), qwen3:8b in 6 of 48 (12 calls), and llama3.2:3b in none. Most answers came from the three calls code
+  made first.
+- **Memory was hardly used.** `search_runbooks` was called in 5 of 48 runs by gpt-oss:20b, 5 by qwen3:8b and 0 by
+  llama3.2:3b. These numbers don't show whether memory helps. The runbooks also cover the alerts unevenly. They
+  have material on I1, I5, I6, I9 and the decoys D5, D6 and D7, but nothing specific on I4, I7, I10 or I11.
+  Past incident PI-0812 (disk full from core dumps) is a deliberate distractor for I2.
+- **The first look made one decoy worse.** On A15 (analytics-01 CPU, a known noisy alert), gpt-oss:20b went from
+  3 / 3 with the slice-1 agent to 0 / 3 with slice 2. The 48-hour deploy search covers the whole estate, not just
+  the alerting resource. It returned the settlement-batch v3.2.0 deploy, and all 3 runs blamed that deploy for
+  CPU on a different machine. qwen3:8b did the same in 2 of 3 runs. Scoping the deploy search to the resource is
+  the obvious next change. It isn't in this result.
+- **One decoy is arguably badly written.** A13 is a short error blip during a rolling deploy. I wrote that deploy's
+  log line to say it changed the DB pool size from 60 to 20. gpt-oss:20b and qwen3:8b called it an incident in
+  every run, blaming the pool reduction. That is a reasonable reading of the line I wrote. I left the rule and the
+  data as they were for this run.
+- **Decoys are still the weak spot for the stronger models.** gpt-oss:20b called a decoy an incident in 6 of 15
+  decoy runs, and qwen3:8b in 5. The schedule check only covers the three decoys tied to a schedule (A4, A12, A16),
+  and all three models got those right in every slice-2 run.
+- **llama3.2:3b's decoy score reflects a bias.** It answered `expected` in 22 of 48 slice-2 runs, including 8 runs
+  on real incidents, and never made a tool call of its own. Its 14 / 15 on decoys comes partly from saying
+  "expected" often. Its slice-1 score is 0 because, as in the baseline, it writes tool-call JSON as plain text
+  instead of calling the tool.
+- **The memory-leak alert is still hard.** A3 is the one incident gpt-oss:20b missed (2 / 3), and qwen3:8b got
+  1 / 3. The misses named an OOM kill, or blamed a deploy on another service.
+- **Temperature changed from 0 to 0.6.** At 0, Ollama gave almost the same output for every seed, so 3 seeds
+  would have measured nothing. The baseline column is at temperature 0. The slice-1 agent column at 0.6 is the
+  fair comparison.
+- **The answer key and the rules are mine, and so are the logs.** The keyword rules were fixed before the run, but
+  I wrote the logs too. An agent that scores well here has learned to read my estate, not a real one. Three seeds
+  per alert is still a small sample: one run is 2.1% of a 48-run row.
+
 ## How to run
 
 Default mode, no Docker:
@@ -224,7 +340,8 @@ Default mode, no Docker:
 uv run python -m novapay_agents.generate
 uv run python -m pytest
 uv run python eval/run.py
-uv run python eval/oncall_eval.py 1 gpt-oss:20b qwen3:8b   # needs Ollama; about 10 minutes
+uv run python eval/oncall_eval.py --runs 3 --models gpt-oss:20b qwen3:8b llama3.2:3b --modes slice2 slice1
+# needs Ollama; about 3 hours 10 minutes for all three models, and resumes if stopped
 ```
 
 AWS Emulator mode. Build the image once from AWS's
@@ -260,10 +377,13 @@ src/novapay_agents/aws_env.py    optional AWS Emulator mode: seed, read back, ch
 src/novapay_agents/tools.py      read-only tools over the estate
 src/novapay_agents/guardrails.py policy, approval queue, audit log, and the approval command line
 src/novapay_agents/server.py     the MCP server
-src/novapay_agents/oncall.py     on-call agent: investigate, cost cap, evidence check
+src/novapay_agents/oncall.py     on-call agent: first look, investigate, cost cap, evidence check
+src/novapay_agents/memory.py     runbook and past-incident search (BM25), schedule check
+knowledge/                       runbooks, past incidents and schedules (the agent's memory, read-only)
 eval/actions.jsonl               36 labelled proposals
 eval/run.py                      the MCP server measurements, over stdio
-eval/oncall_eval.py              on-call agent scores, compared across models
+eval/oncall_eval.py              on-call agent scores, compared across models and agents
+eval/results/oncall.json         slice-2 results; oncall_slice1.json is the slice-1 baseline
 scripts/emulator-env.sh          points boto3 at the local emulator
 data/novapay/                    the estate as JSON (what agents read)
 data/answer_key/                 planted problems and decoys (agents never read this)
